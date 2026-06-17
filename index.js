@@ -1,11 +1,14 @@
-const https = require('https');
 const http = require('http');
+const https = require('https');
 const { URL } = require('url');
 
-module.exports = async (req, res) => {
+// Render sẽ tự động cấp một cổng mạng qua biến môi trường process.env.PORT
+const PORT = process.env.PORT || 3000;
+
+const server = http.createServer((req, res) => {
   const method = req.method;
 
-  // 🚀 GET METHOD: Kiểm tra IP Outbound (Sẽ đổi liên tục nhờ Serverless Pool)
+  // 🚀 GET METHOD: Kiểm tra IP Outbound của Render
   if (method === 'GET') {
     https.get('https://icanhazip.com', (ipRes) => {
       let data = '';
@@ -13,9 +16,9 @@ module.exports = async (req, res) => {
       ipRes.on('end', () => {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({
-          message: "Node.js Serverless Proxy đang chạy cực tốt!",
+          message: "Render Node.js Proxy đang chạy cực tốt!",
           server_outbound_ip: data.trim(),
-          note: "IP động, tự động xoay vòng ngẫu nhiên từ hạ tầng AWS/Edge."
+          note: "IP tĩnh, sạch từ cụm server Render."
         }, null, 2));
       });
     }).on('error', (err) => {
@@ -64,7 +67,7 @@ module.exports = async (req, res) => {
       const googleReq = clientModule.request(options, (googleRes) => {
         const responseHeaders = {
           'Content-Type': googleRes.headers['content-type'] || 'text/plain; charset=utf-8',
-          'X-Accel-Buffering': 'no'
+          'X-Accel-Buffering': 'no' // Tắt đệm trên Render (Bắt buộc để Stream chạy luôn)
         };
 
         if (googleRes.headers['content-encoding']) {
@@ -76,7 +79,7 @@ module.exports = async (req, res) => {
 
         res.writeHead(200, responseHeaders);
 
-        // 🔥 STREAMING: Dùng pipe() tuồn thẳng data từ Google về C# theo thời gian thực
+        // 🔥 STREAMING: Tuồn thẳng data từ Google về C# theo thời gian thực
         googleRes.pipe(res);
       });
 
@@ -95,4 +98,8 @@ module.exports = async (req, res) => {
       res.end("JSON Parse Error: " + err.message);
     }
   });
-};
+});
+
+server.listen(PORT, () => {
+  console.log(`Proxy server is running on port ${PORT}`);
+});
